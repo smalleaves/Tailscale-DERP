@@ -1,0 +1,46 @@
+services:
+  tailscale-derp:
+    build: .
+    container_name: tailscale-derp
+    restart: unless-stopped
+    ports:
+      - "8443:8443/tcp"
+      - "3478:3478/udp"
+    volumes:
+      - ./certs:/etc/derp/certs:ro
+      # 关键改动：从同一个共享卷读取 Socket
+      - tailscale:/var/run/tailscale:ro
+    command:
+      - --hostname=example.com
+      - --a=:8443
+      - --http-port=-1
+      - --certmode=manual
+      - --certdir=/etc/derp/certs
+      - --stun-port=3478
+      - --verify-clients=true
+#    depends_on:
+#      - tailscaled
+#      
+#  tailscaled:
+#    image: tailscale/tailscale:latest
+#    container_name: tailscaled
+#    restart: unless-stopped
+#    network_mode: host
+#    cap_add:
+#      - NET_ADMIN
+#      - NET_RAW
+#    devices:
+#      - /dev/net/tun:/dev/net/tun
+#    volumes:
+#      - /var/lib:/var/lib
+#      # 关键改动：将 Socket 目录挂载到共享卷
+#      - tailscale:/var/run/tailscale
+#    environment:
+#      - TS_AUTHKEY=${TS_AUTHKEY}
+#      - TS_STATE_DIR=/var/lib/tailscale
+#      - TS_SOCKET=/var/run/tailscale/tailscaled.sock
+#      - TS_EXTRA_ARGS=--advertise-tags=tag:fnos-derp
+#     #- TS_USERSPACE=true    # 开启用户态网络
+# 在文件底部定义命名卷
+#volumes:
+#  tailscale:

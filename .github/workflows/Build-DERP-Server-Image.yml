@@ -1,0 +1,61 @@
+name: Build DERP Server Image (Multi-Arch)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # 使用矩阵策略，同时构建 amd64 和 arm64
+    strategy:
+      matrix:
+        include:
+          - platform: linux/amd64
+            arch: amd64
+          - platform: linux/arm64
+            arch: arm64
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Get Latest Tailscale Version
+        id: get_version
+        run: |
+          # 获取 Tailscale 最新版本号
+          LATEST_TAG=$(curl -s https://api.github.com/repos/tailscale/tailscale/releases/latest | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "Detected version: $LATEST_TAG"
+          echo "TS_VERSION=$LATEST_TAG" >> $GITHUB_OUTPUT
+
+      # 如果要构建 arm64，必须配置 QEMU 模拟器
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build and Export Image
+        env:
+          VERSION: ${{ steps.get_version.outputs.TS_VERSION }}
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          echo "Building for $PLATFORM with version $VERSION"
+          
+          # 构建并直接导出为指定的文件名
+          docker buildx build \
+            --platform ${PLATFORM} \
+            --build-arg TS_VERSION=${VERSION} \
+            --output type=docker,dest=tailscale-derp-${VERSION}-${ARCH}.tar \
+            -t tailscale-derp:${VERSION} .
+          
+          # 压缩导出的文件，生成形如 tailscale-derp-v1.104.7-amd64.tar.gz
+          gzip tailscale-derp-${VERSION}-${ARCH}.tar
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          # 为不同架构的产物区分名字
+          name: tailscale-derp-image-${{ matrix.arch }}
+          path: tailscale-derp-*.tar.gz
+          retention-days: 7
