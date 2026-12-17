@@ -6,7 +6,10 @@ RUN apk add --no-cache git
 
 # 接收外部传入的版本号，默认值为 latest
 ARG TS_VERSION=latest
-RUN go install tailscale.com/cmd/derper@${TS_VERSION}
+RUN if ! echo "${TS_VERSION}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then \
+      echo "Invalid Tailscale version: ${TS_VERSION}" >&2; \
+      exit 1; \
+    fi && go install tailscale.com/cmd/derper@${TS_VERSION}
 
 # ---- 运行阶段 ----
 FROM alpine:3.20
